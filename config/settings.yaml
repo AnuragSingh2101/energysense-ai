@@ -1,0 +1,125 @@
+# EnergySense Configuration
+# All configurable parameters for the application
+
+# Dataset configuration
+dataset:
+  # BDG2 dataset source
+  source: "kaggle"  # options: "kaggle", "zenodo", "github", "manual"
+  kaggle_dataset: "claytonmiller/buildingdatagenomeproject2"
+  # Number of buildings to sample for development (5-10 for laptop)
+  sample_buildings: 8
+  # Random seed for reproducibility
+  random_seed: 42
+  # Date range for analysis (optional, None for full range)
+  start_date: "2016-01-01"
+  end_date: "2017-12-31"
+
+# Data preprocessing
+preprocessing:
+  # Timestamp column name
+  timestamp_column: "timestamp"
+  # Building ID column name
+  building_id_column: "building_id"
+  # Energy consumption column name
+  consumption_column: "electricity_consumption"
+  # Temperature column name
+  temperature_column: "temperature"
+  # Handle missing values: "interpolate", "forward_fill", "drop", "zero"
+  missing_value_strategy: "interpolate"
+  # Maximum gap size for interpolation (hours)
+  max_interpolation_gap: 6
+  # Remove duplicate timestamps
+  remove_duplicates: true
+  # Validate timestamps are hourly frequency
+  validate_hourly_frequency: true
+  # Minimum data coverage per building (fraction)
+  min_data_coverage: 0.7
+
+# Database configuration
+database:
+  path: "data/processed/energysense.db"
+  # Connection pool settings
+  pool_size: 5
+  max_overflow: 10
+
+# Anomaly detection configuration
+anomaly_detection:
+  # Isolation Forest contamination parameter (expected fraction of outliers)
+  contamination: 0.01
+  # Number of estimators
+  n_estimators: 100
+  # Random state for reproducibility
+  random_state: 42
+  # Features to use for anomaly detection
+  features:
+    - "hour"
+    - "day_of_week"
+    - "consumption"
+    - "rolling_mean_24h"
+    - "rolling_std_24h"
+  # Minimum readings required per building for training
+  min_readings_per_building: 1000
+
+# Forecasting configuration
+forecasting:
+  # Forecast horizon (hours)
+  forecast_horizon: 24
+  # Test set size (fraction of data)
+  test_size: 0.2
+  # Models to evaluate
+  models:
+    - "seasonal_naive"
+    - "moving_average"
+    - "linear_regression"
+  # Seasonal naive period (hours)
+  seasonal_period: 24
+  # Moving average window
+  ma_window: 24
+
+# Recommendation engine configuration
+recommendations:
+  # Overnight hours (for detecting unusual overnight consumption)
+  overnight_hours: [0, 1, 2, 3, 4, 5]
+  # Weekend days (0=Monday, 6=Sunday)
+  weekend_days: [5, 6]
+  # Threshold for "unusually high" consumption (standard deviations from mean)
+  high_consumption_threshold: 2.0
+  # Minimum trend duration (days) for sustained trend detection
+  min_trend_duration: 7
+  # Priority levels
+  priority_levels:
+    high: "High"
+    medium: "Medium"
+    low: "Low"
+
+# Dashboard configuration
+dashboard:
+  title: "EnergySense – Smart Building Energy Intelligence"
+  subtitle: "Building Energy Analytics & Optimization Platform"
+  # Default date range (days back from max date)
+  default_date_range_days: 30
+  # Chart theme
+  chart_theme: "plotly_white"
+  # Page configuration
+  pages:
+    - "Executive Overview"
+    - "Building Analytics"
+    - "Anomaly Monitoring"
+    - "Energy Forecasting"
+    - "Energy Insights"
+    - "Data Quality & Reports"
+
+# Reporting configuration
+reporting:
+  # Output formats
+  formats: ["csv", "html"]
+  # Report output directory
+  output_dir: "reports/"
+  # Include charts in HTML report
+  include_charts: true
+
+# Logging configuration
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/energysense.log"

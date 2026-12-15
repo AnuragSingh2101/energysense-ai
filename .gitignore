@@ -1,0 +1,62 @@
+# EnergySense - .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Data files (large raw datasets)
+data/raw/
+data/processed/*.parquet
+data/processed/*.csv
+data/sample/*.parquet
+data/sample/*.csv
+*.db
+*.sqlite
+*.sqlite3
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Streamlit
+.streamlit/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Reports (generated)
+reports/*.html
+reports/*.csv
+
+# Model artifacts
+models/
+*.pkl
+*.joblib
+
+# Environment
+.env
+.env.local

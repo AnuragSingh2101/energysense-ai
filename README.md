@@ -724,17 +724,6 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 - **Building Data Genome Project 2** team (Clayton Miller, Zoltan Nagy, Arno Schlueter)
 - **BDG2 Contributors**: Building owners, facility managers, researchers
 - **Open Source Libraries**: Pandas, Scikit-learn, Streamlit, Plotly, SQLAlchemy communities
-- **Honeywell** for the inspiring internship opportunity
-
----
-
-## 📞 Contact
-
-**Built for**: Honeywell Bachelor's Intern – Information Technology Application  
-**Author**: [Your Name]  
-**GitHub**: [Your GitHub Profile]  
-**LinkedIn**: [Your LinkedIn Profile]
-
 ---
 
 *Last updated: December 2026*
