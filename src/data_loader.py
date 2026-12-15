@@ -47,7 +47,7 @@ class DataLoader:
         self.processed_dir.mkdir(parents=True, exist_ok=True)
         self.sample_dir.mkdir(parents=True, exist_ok=True)
         
-        # Expected BDG2 files
+        # Expected BDG2 files (parquet or CSV)
         self.expected_files = {
             'electricity': 'electricity.parquet',
             'metadata': 'metadata.parquet',
@@ -56,16 +56,33 @@ class DataLoader:
             'steam': 'steam.parquet',
             'hot_water': 'hot_water.parquet'
         }
+        self.csv_fallback_paths = {
+            'electricity': Path("data/meters/raw/electricity.csv"),
+            'metadata': Path("data/metadata/metadata.csv"),
+            'weather': Path("data/weather/weather.csv"),
+        }
+
+    def _resolve_file(self, key: str) -> Optional[Path]:
+        """Resolve a dataset file path, checking raw_dir first then CSV fallbacks."""
+        filename = self.expected_files.get(key)
+        if filename:
+            parquet_path = self.raw_dir / filename
+            if parquet_path.exists():
+                return parquet_path
+        csv_path = self.csv_fallback_paths.get(key)
+        if csv_path and csv_path.exists():
+            return csv_path
+        return None
 
     def check_dataset_exists(self) -> Dict[str, bool]:
         """Check which dataset files exist locally."""
         exists = {}
-        for key, filename in self.expected_files.items():
-            filepath = self.raw_dir / filename
-            exists[key] = filepath.exists()
+        for key in self.expected_files:
+            filepath = self._resolve_file(key)
+            exists[key] = filepath is not None
             if exists[key]:
                 size_mb = filepath.stat().st_size / (1024 * 1024)
-                logger.info(f"Found {filename}: {size_mb:.1f} MB")
+                logger.info(f"Found {filepath}: {size_mb:.1f} MB")
         return exists
 
     def download_from_kaggle(self) -> bool:
@@ -145,36 +162,41 @@ class DataLoader:
         
         return inspection
 
+    def _read_table(self, filepath: Path) -> pd.DataFrame:
+        if filepath.suffix.lower() == '.csv':
+            return pd.read_csv(filepath, low_memory=False)
+        return pd.read_parquet(filepath)
+
     def load_electricity_data(self) -> pd.DataFrame:
         """Load electricity meter readings."""
-        filepath = self.raw_dir / self.expected_files['electricity']
-        if not filepath.exists():
-            raise FileNotFoundError(f"Electricity data not found at {filepath}")
+        filepath = self._resolve_file('electricity')
+        if filepath is None:
+            raise FileNotFoundError("Electricity data not found in data/raw or data/meters/raw/electricity.csv")
         
         logger.info(f"Loading electricity data from {filepath}")
-        df = pd.read_parquet(filepath)
+        df = self._read_table(filepath)
         logger.info(f"Loaded electricity data: {df.shape}")
         return df
 
     def load_metadata(self) -> pd.DataFrame:
         """Load building metadata."""
-        filepath = self.raw_dir / self.expected_files['metadata']
-        if not filepath.exists():
-            raise FileNotFoundError(f"Metadata not found at {filepath}")
+        filepath = self._resolve_file('metadata')
+        if filepath is None:
+            raise FileNotFoundError("Metadata not found in data/raw or data/metadata/metadata.csv")
         
         logger.info(f"Loading metadata from {filepath}")
-        df = pd.read_parquet(filepath)
+        df = self._read_table(filepath)
         logger.info(f"Loaded metadata: {df.shape}")
         return df
 
     def load_weather_data(self) -> pd.DataFrame:
         """Load weather data."""
-        filepath = self.raw_dir / self.expected_files['weather']
-        if not filepath.exists():
-            raise FileNotFoundError(f"Weather data not found at {filepath}")
+        filepath = self._resolve_file('weather')
+        if filepath is None:
+            raise FileNotFoundError("Weather data not found in data/raw or data/weather/weather.csv")
         
         logger.info(f"Loading weather data from {filepath}")
-        df = pd.read_parquet(filepath)
+        df = self._read_table(filepath)
         logger.info(f"Loaded weather data: {df.shape}")
         return df
 

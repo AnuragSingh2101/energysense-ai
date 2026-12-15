@@ -728,3 +728,33 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 *Last updated: December 2026*
 # energysense-ai
+
+
+---
+
+## Phase 1: Dataset Inspection & Data Pipeline
+
+### Dataset Source & File Locations
+- **Source**: Building Data Genome Project 2 (BDG2)
+- **Raw Files**:
+  - `data/meters/raw/electricity.csv` (166.17 MB, 17,544 rows × 1,579 columns, wide format: `timestamp` + 1,578 `building_id` columns, kWh)
+  - `data/metadata/metadata.csv` (0.26 MB, 1,636 rows × 32 columns, 19 sites)
+  - `data/weather/weather.csv` (18.56 MB, 331,166 rows × 10 columns, 19 sites)
+
+### Preprocessing & Cleaning Decisions
+- **Wide-to-long transformation**: Melted `electricity.csv` from wide format into `(timestamp, building_id, electricity_consumption)`.
+- **Building selection**: Selected 8 buildings with ≥70% data coverage (`Hog_parking_Joan`, `Lamb_education_Salvador`, `Wolf_office_Cary`, `Rat_public_Roberta`, `Rat_education_Tim`, `Cockatoo_office_Alton`, `Rat_lodging_Lucille`, `Fox_office_Rowena`).
+- **Missing values & zero readings**: Valid `0.0` readings are preserved; short gaps (≤6 hours) are linearly interpolated, leaving longer gaps as `NaN` rather than silently zero-filling.
+- **Time features**: Added `hour`, `day`, `month`, and `day_of_week`.
+
+### Execution (Windows PowerShell)
+```powershell
+python scripts/inspect_data.py
+python scripts/prepare_data.py
+```
+
+### Processed Outputs (`data/processed/`)
+- `energy_readings.csv`
+- `building_metadata.csv`
+- `weather_readings.csv`
+- `energy_weather_combined.csv`

@@ -14,8 +14,8 @@ import sys
 import logging
 from pathlib import Path
 
-# Add src to path
-sys.path.append(str(Path(__file__).parent.parent / "src"))
+# Add project root to path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.data_loader import DataLoader
 from src.preprocessing import DataPreprocessor
@@ -123,6 +123,33 @@ def main():
         print(f"  ✅ Weather readings: {n_weather:,} inserted")
     
     db.close()
+
+    # Step 6: Export processed CSV datasets
+    processed_dir = Path("data/processed")
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    if (sample_dir / "metadata_sample.parquet").exists():
+        meta_out = pd.read_parquet(sample_dir / "metadata_sample.parquet")
+        meta_out.to_csv(processed_dir / "building_metadata.csv", index=False)
+    if (sample_dir / "weather_sample.parquet").exists():
+        weather_out = pd.read_parquet(sample_dir / "weather_sample.parquet")
+        weather_out.to_csv(processed_dir / "weather_readings.csv", index=False)
+
+    energy_cols = [c for c in ["timestamp", "building_id", "electricity_consumption"] if c in analytical_df.columns]
+    energy_out = analytical_df[energy_cols].drop_duplicates(subset=["timestamp", "building_id"])
+    energy_out.to_csv(processed_dir / "energy_readings.csv", index=False)
+
+    combined_df = analytical_df.drop_duplicates(subset=["timestamp", "building_id"]).copy()
+    if "primaryspaceusage" in combined_df.columns and "building_type" not in combined_df.columns:
+        combined_df["building_type"] = combined_df["primaryspaceusage"]
+    if "sqm" in combined_df.columns and "floor_area" not in combined_df.columns:
+        combined_df["floor_area"] = combined_df["sqm"]
+    desired_cols = [
+        "timestamp", "building_id", "site_id", "electricity_consumption",
+        "building_type", "floor_area", "temperature", "hour", "day", "month", "day_of_week",
+    ]
+    combined_out = combined_df[[c for c in desired_cols if c in combined_df.columns]]
+    combined_out.to_csv(processed_dir / "energy_weather_combined.csv", index=False)
+    print(f"  ✅ Exported processed CSVs to {processed_dir}")
     
     print("\n" + "=" * 60)
     print("✅ Data Preparation Complete!")

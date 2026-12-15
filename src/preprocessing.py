@@ -100,8 +100,9 @@ class DataPreprocessor:
             missing_before = df[col].isna().sum()
             
             if strategy == 'interpolate':
-                # Time-based interpolation for time series
-                df[col] = df[col].interpolate(method='time', limit=max_gap, limit_direction='both')
+                # Time-based interpolation when DatetimeIndex is present, else linear
+                interp_method = 'time' if isinstance(df.index, pd.DatetimeIndex) else 'linear'
+                df[col] = df[col].interpolate(method=interp_method, limit=max_gap, limit_direction='both')
             elif strategy == 'forward_fill':
                 df[col] = df[col].ffill(limit=max_gap)
             elif strategy == 'drop':
@@ -268,7 +269,8 @@ class DataPreprocessor:
         merged = pd.merge(energy_df, weather_df, on=self.timestamp_col, how='left')
         
         # Interpolate missing temperature values
-        merged[self.temperature_col] = merged[self.temperature_col].interpolate(method='time')
+        interp_method = 'time' if isinstance(merged.index, pd.DatetimeIndex) else 'linear'
+        merged[self.temperature_col] = merged[self.temperature_col].interpolate(method=interp_method)
         
         logger.info(f"Merged weather data. Temperature range: "
                     f"{merged[self.temperature_col].min():.1f} - "
