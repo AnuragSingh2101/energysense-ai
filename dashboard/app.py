@@ -4,6 +4,12 @@ Phase 6: EnergySense AI — Streamlit Dashboard
 Multi-page interactive dashboard for building energy analytics,
 anomaly detection, forecasting, and optimization recommendations.
 """
+import sys
+from pathlib import Path
+
+# Ensure the project root is in the path so `dashboard` package is findable
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import streamlit as st
 import pandas as pd
 import numpy as np
