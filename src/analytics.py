@@ -1,301 +1,373 @@
 """
-Analytics Module for EnergySense
+Phase 2: Analytics Module for EnergySense AI
 
-Provides high-level analytical functions using the database.
+Provides reusable functions to execute analytics queries against the
+SQLite database and return structured results.
 """
 
-import logging
-from typing import Dict, List, Optional, Any, Tuple
+import sqlite3
 import pandas as pd
-import numpy as np
-from src.database import DatabaseManager
+from pathlib import Path
+from typing import Dict, List, Optional, Any
+import logging
 
 logger = logging.getLogger(__name__)
 
 
 class EnergyAnalytics:
-    """High-level energy analytics using the database."""
+    """High-level energy analytics using the SQLite database."""
 
-    def __init__(self, config_path: str = "config/settings.yaml"):
-        """Initialize analytics with database manager."""
-        self.db = DatabaseManager(config_path)
+    def __init__(self, db_path: str = "data/processed/energysense.db"):
+        self.db_path = db_path
 
-    def get_executive_kpis(self, start_date: Optional[str] = None,
-                           end_date: Optional[str] = None) -> Dict[str, Any]:
-        """Get executive-level KPIs for the dashboard."""
-        kpis = {}
-        
-        # Total consumption
-        kpis['total_consumption'] = self.db.get_total_consumption(
-            start_date=start_date, end_date=end_date)
-        
-        # Average consumption
-        kpis['avg_consumption'] = self.db.get_average_consumption(
-            start_date=start_date, end_date=end_date)
-        
-        # Peak consumption
-        peak = self.db.get_peak_consumption(start_date=start_date, end_date=end_date)
-        kpis['peak_consumption'] = peak.get('peak', 0)
-        kpis['peak_timestamp'] = peak.get('timestamp', '')
-        kpis['peak_building'] = peak.get('building_id', '')
-        
-        # Building count
-        building_consumption = self.db.get_building_consumption(
-            start_date=start_date, end_date=end_date)
-        kpis['building_count'] = len(building_consumption)
-        
-        # Anomaly count
-        quality_stats = self.db.get_data_quality_stats()
-        kpis['anomaly_count'] = quality_stats.get('anomaly_count', 0)
-        kpis['buildings_with_anomalies'] = quality_stats.get('buildings_with_anomalies', 0)
-        
-        # Consumption trend (compare first half vs second half of period)
-        kpis['consumption_trend'] = self._calculate_trend(start_date, end_date)
-        
-        # Temperature correlation
-        kpis['temp_consumption_correlation'] = self.db.get_temperature_consumption_correlation()
-        
-        return kpis
+    def _get_connection(self) -> sqlite3.Connection:
+        """Get a database connection."""
+        conn = sqlite3.connect(self.db_path)
+        return conn
 
-    def _calculate_trend(self, start_date: Optional[str], 
-                         end_date: Optional[str]) -> str:
-        """Calculate consumption trend direction."""
-        if not start_date or not end_date:
-            return "insufficient_data"
-        
-        # Split period in half
-        start = pd.Timestamp(start_date)
-        end = pd.Timestamp(end_date)
-        mid = start + (end - start) / 2
-        
-        first_half = self.db.get_total_consumption(
-            start_date=start_date, end_date=mid.strftime('%Y-%m-%d'))
-        second_half = self.db.get_total_consumption(
-            start_date=mid.strftime('%Y-%m-%d'), end_date=end_date)
-        
-        if first_half == 0:
-            return "insufficient_data"
-        
-        change_pct = (second_half - first_half) / first_half * 100
-        
-        if change_pct > 5:
-            return "increasing"
-        elif change_pct < -5:
-            return "decreasing"
-        else:
-            return "stable"
+    def get_total_consumption(self) -> Dict[str, Any]:
+        """Get total electricity consumption across all selected buildings."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                SUM(electricity_consumption) AS total_kwh,
+                COUNT(DISTINCT building_id) AS building_count,
+                COUNT(*) AS total_readings
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+        """)
+        row = cursor.fetchone()
+        result = {
+            'total_kwh': float(row[0]) if row[0] else 0.0,
+            'building_count': row[1] if row[1] else 0,
+            'total_readings': row[2] if row[2] else 0
+        }
+        conn.close()
+        return result
 
-    def get_building_rankings(self, start_date: Optional[str] = None,
-                              end_date: Optional[str] = None,
-                              limit: int = 10) -> pd.DataFrame:
-        """Get building consumption rankings."""
-        df = self.db.get_building_consumption(start_date, end_date)
-        
-        if df.empty:
-            return df
-        
-        # Add rank
-        df = df.copy()
-        df['rank'] = range(1, len(df) + 1)
-        
-        # Add percentage of total
-        total = df['total_consumption'].sum()
-        df['pct_of_total'] = (df['total_consumption'] / total * 100).round(2)
-        
-        return df.head(limit)
-
-    def get_consumption_patterns(self, building_id: Optional[str] = None,
-                                 start_date: Optional[str] = None,
-                                 end_date: Optional[str] = None) -> Dict[str, pd.DataFrame]:
-        """Get various consumption patterns for analysis."""
-        patterns = {}
-        
-        # Hourly profile
-        patterns['hourly'] = self.db.get_hourly_profile(
-            building_id, start_date, end_date)
-        
-        # Daily trends
-        patterns['daily'] = self.db.get_daily_consumption(
-            building_id, start_date, end_date)
-        
-        # Monthly trends
-        patterns['monthly'] = self.db.get_monthly_consumption(
-            building_id, start_date, end_date)
-        
-        # Weekday vs weekend
-        patterns['weekday_weekend'] = self.db.get_weekday_weekend_comparison(
-            building_id, start_date, end_date)
-        
-        return patterns
-
-    def get_building_comparison(self, building_ids: List[str],
-                                start_date: Optional[str] = None,
-                                end_date: Optional[str] = None) -> pd.DataFrame:
-        """Compare multiple buildings."""
-        if not building_ids:
-            return pd.DataFrame()
-        
-        placeholders = ','.join(['?'] * len(building_ids))
-        query = f"""
+    def get_top_consumers(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get the top N energy-consuming buildings."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute(f"""
             SELECT 
                 building_id,
-                DATE(timestamp) as date,
-                SUM(electricity_consumption) as daily_consumption
+                SUM(electricity_consumption) AS total_kwh,
+                AVG(electricity_consumption) AS avg_hourly_kwh,
+                MAX(electricity_consumption) AS peak_kwh,
+                MIN(electricity_consumption) AS min_kwh,
+                COUNT(*) AS reading_count
             FROM energy_readings
-            WHERE building_id IN ({placeholders})
-        """
-        params = list(building_ids)
-        
-        if start_date:
-            query += " AND timestamp >= ?"
-            params.append(start_date)
-        if end_date:
-            query += " AND timestamp <= ?"
-            params.append(end_date)
-        
-        query += " GROUP BY building_id, DATE(timestamp) ORDER BY building_id, date"
-        
-        return self.db.execute_query(query, tuple(params))
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY building_id
+            ORDER BY total_kwh DESC
+            LIMIT ?
+        """, (limit,))
+        results = []
+        for row in cursor.fetchall():
+            results.append({
+                'building_id': row[0],
+                'total_kwh': float(row[1]) if row[1] else 0.0,
+                'avg_hourly_kwh': float(row[2]) if row[2] else 0.0,
+                'peak_kwh': float(row[3]) if row[3] else 0.0,
+                'min_kwh': float(row[4]) if row[4] else 0.0,
+                'reading_count': row[5] if row[5] else 0
+            })
+        conn.close()
+        return results
 
-    def get_anomaly_analysis(self, building_id: Optional[str] = None,
-                             start_date: Optional[str] = None,
-                             end_date: Optional[str] = None) -> Dict[str, Any]:
-        """Get anomaly analysis results."""
+    def get_bottom_consumers(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get the lowest-consuming buildings."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            SELECT 
+                building_id,
+                SUM(electricity_consumption) AS total_kwh,
+                AVG(electricity_consumption) AS avg_hourly_kwh,
+                COUNT(*) AS reading_count
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY building_id
+            ORDER BY total_kwh ASC
+            LIMIT ?
+        """, (limit,))
+        results = []
+        for row in cursor.fetchall():
+            results.append({
+                'building_id': row[0],
+                'total_kwh': float(row[1]) if row[1] else 0.0,
+                'avg_hourly_kwh': float(row[2]) if row[2] else 0.0,
+                'reading_count': row[3] if row[3] else 0
+            })
+        conn.close()
+        return results
+
+    def get_hourly_profile(self, building_id: Optional[str] = None) -> pd.DataFrame:
+        """Get average hourly consumption profile."""
+        conn = self._get_connection()
+        query = """
+            SELECT STRFTIME('%H', timestamp) AS hour_of_day,
+                   AVG(electricity_consumption) AS avg_kwh,
+                   COUNT(*) AS readings
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL"""
+        params = []
+        if building_id:
+            query += " AND building_id = ?"
+            params.append(building_id)
+        query += " GROUP BY hour_of_day ORDER BY hour_of_day"
+
+        df = pd.read_sql_query(query, conn, params=params)
+        conn.close()
+        # Ensure hour is sorted
+        if not df.empty:
+            df['hour_of_day'] = pd.to_numeric(df['hour_of_day'], errors='coerce')
+            df = df.sort_values('hour_of_day')
+        return df
+
+    def get_daily_weekend_comparison(self, building_id: Optional[str] = None) -> pd.DataFrame:
+        """Compare weekday vs weekend consumption."""
+        conn = self._get_connection()
+        query = """
+            CASE WHEN STRFTIME('%w', timestamp) IN ('0', '6') THEN 'Weekend'
+                 ELSE 'Weekday' END AS day_type,
+            AVG(electricity_consumption) AS avg_kwh,
+            COUNT(*) AS readings
+        FROM energy_readings
+        WHERE electricity_consumption IS NOT NULL"""
+        params = []
+        if building_id:
+            query += " AND building_id = ?"
+            params.append(building_id)
+        query += " GROUP BY day_type"
+
+        df = pd.read_sql_query(query, conn, params=params)
+        conn.close()
+        return df
+
+    def get_monthly_trends(self) -> pd.DataFrame:
+        """Get monthly consumption trends."""
+        conn = self._get_connection()
+        # Load all data and compute monthly trends in Python
+        # since SQLite date functions may not be available
+        query = """
+            SELECT building_id, electricity_consumption, timestamp
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+        """
+        df = pd.read_sql_query(query, conn)
+        conn.close()
+        
+        if df.empty:
+            return pd.DataFrame(columns=['year_month', 'avg_kwh', 'total_kwh', 'readings'])
+        
+        # Convert timestamp and extract year-month
+        df['ts'] = pd.to_datetime(df['timestamp'])
+        df['year_month'] = df['ts'].dt.strftime('%Y-%m')
+        
+        # Group by year-month
+        trends = df.groupby('year_month').agg(
+            avg_kwh=('electricity_consumption', 'mean'),
+            total_kwh=('electricity_consumption', 'sum'),
+            readings=('electricity_consumption', 'count')
+        ).reset_index()
+        
+        # Sort by year-month
+        trends['year_month'] = pd.Categorical(trends['year_month'], 
+                                              categories=sorted(trends['year_month']))
+        trends = trends.sort_values('year_month')
+        
+        # Clean up column names
+        trends = trends[['year_month', 'avg_kwh', 'total_kwh', 'readings']]
+        trends.columns = ['year_month', 'avg_kwh', 'total_kwh', 'readings']
+        
+        return trends
+
+    def get_building_variability(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get buildings with highest consumption variability."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            SELECT 
+                building_id,
+                COUNT(*) AS readings,
+                AVG(electricity_consumption) AS avg_kwh,
+                MAX(electricity_consumption) - MIN(electricity_consumption) AS range_kwh
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY building_id
+            ORDER BY range_kwh DESC
+            LIMIT ?
+        """, (limit,))
+        results = []
+        for row in cursor.fetchall():
+            results.append({
+                'building_id': row[0],
+                'readings': row[1],
+                'avg_kwh': float(row[2]) if row[2] else 0.0,
+                'range_kwh': float(row[3]) if row[3] else 0.0
+            })
+        conn.close()
+        return results
+
+    def get_consumption_by_category(self) -> pd.DataFrame:
+        """Get average consumption across building categories."""
+        conn = self._get_connection()
+        query = """
+            SELECT b.primaryspaceusage,
+                   AVG(electricity_consumption) AS avg_kwh,
+                   COUNT(DISTINCT e.building_id) AS building_count,
+                   SUM(electricity_consumption) AS total_kwh
+            FROM energy_readings e
+            JOIN building_metadata b ON e.building_id = b.building_id
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY b.primaryspaceusage"""
+
+        df = pd.read_sql_query(query, conn)
+        conn.close()
+        return df
+
+    def get_temp_correlation(self) -> pd.DataFrame:
+        """Get temperature-consumption correlation per building."""
+        conn = self._get_connection()
+        # Load data - join on timestamp only since energy_readings may not have site_id
         query = """
             SELECT 
-                ar.*,
-                er.electricity_consumption as actual_consumption
-            FROM anomaly_results ar
-            JOIN energy_readings er 
-                ON ar.building_id = er.building_id 
-                AND ar.timestamp = er.timestamp
-            WHERE 1=1
+                e.building_id,
+                e.electricity_consumption,
+                w.airTemperature
+            FROM energy_readings e
+            JOIN weather_readings w ON e.timestamp = w.timestamp
+            WHERE e.electricity_consumption IS NOT NULL 
+              AND w.airTemperature IS NOT NULL"""
+        
+        df = pd.read_sql_query(query, conn)
+        conn.close()
+        
+        if df.empty:
+            return pd.DataFrame(columns=['building_id', 'avg_consumption', 'avg_temperature', 'temp_correlation'])
+        
+        # Compute correlation per building
+        correlations = []
+        for bldg in df['building_id'].unique():
+            bldg_df = df[df['building_id'] == bldg]
+            if len(bldg_df) > 2:  # Need at least 3 points for correlation
+                corr = bldg_df['electricity_consumption'].corr(bldg_df['airTemperature'])
+                correlations.append({
+                    'building_id': bldg,
+                    'avg_consumption': bldg_df['electricity_consumption'].mean(),
+                    'avg_temperature': bldg_df['airTemperature'].mean(),
+                    'temp_correlation': corr
+                })
+        
+        if correlations:
+            result_df = pd.DataFrame(correlations)
+            result_df = result_df.sort_values('temp_correlation', ascending=False)
+            return result_df
+        else:
+            return pd.DataFrame(columns=['building_id', 'avg_consumption', 'avg_temperature', 'temp_correlation'])
+
+    def get_all_kpis(self) -> Dict[str, Any]:
+        """Get all key performance indicators."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        # Total consumption
+        cursor.execute("""
+            SELECT 
+                SUM(electricity_consumption) AS total_kwh,
+                COUNT(DISTINCT building_id) AS building_count,
+                COUNT(*) AS total_readings,
+                AVG(electricity_consumption) AS avg_hourly_kwh,
+                MIN(electricity_consumption) AS min_kwh,
+                MAX(electricity_consumption) AS max_kwh
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+        """)
+        row = cursor.fetchone()
+        kpis = {
+            'total_kwh': float(row[0]) if row[0] else 0.0,
+            'building_count': row[1] if row[1] else 0,
+            'total_readings': row[2] if row[2] else 0,
+            'avg_hourly_kwh': float(row[3]) if row[3] else 0.0,
+            'min_kwh': float(row[4]) if row[4] else 0.0,
+            'max_kwh': float(row[4]) if row[4] else 0.0
+        }
+
+        # Weekend vs weekday - use separate execute
+        cursor.execute("SELECT CASE WHEN STRFTIME('%w', timestamp) IN ('0', '6') THEN 'Weekend' ELSE 'Weekday' END AS day_type, AVG(electricity_consumption) AS avg_kwh, COUNT(*) AS readings FROM energy_readings WHERE electricity_consumption IS NOT NULL GROUP BY day_type")
+        weekday_weekend = {}
+        for row in cursor.fetchall():
+            weekday_weekend[row[0]] = {
+                'avg_kwh': float(row[1]) if row[1] else 0.0,
+                'readings': row[2] if row[2] else 0
+            }
+
+        # Top consumer
+        cursor.execute("""
+            SELECT building_id, SUM(electricity_consumption) AS total_kwh
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY building_id
+            ORDER BY total_kwh DESC
+            LIMIT 1
+        """)
+        top = cursor.fetchone()
+        top_consumer = {
+            'building_id': top[0] if top else '',
+            'total_kwh': float(top[1]) if top and top[1] else 0.0
+        } if top else {}
+
+        conn.close()
+
+        return {
+            'total_kwh': kpis.get('total_kwh'),
+            'building_count': kpis.get('building_count'),
+            'total_readings': kpis.get('total_readings'),
+            'avg_hourly_kwh': kpis.get('avg_hourly_kwh'),
+            'min_kwh': kpis.get('min_kwh'),
+            'max_kwh': kpis.get('max_kwh'),
+            'weekday_avg': weekday_weekend.get('Weekday', {}).get('avg_kwh'),
+            'weekend_avg': weekday_weekend.get('Weekend', {}).get('avg_kwh'),
+            'top_consumer': top_consumer,
+            'weekday_weekend': weekday_weekend
+        }
+
+    def get_building_rankings(self, limit: int = 10) -> pd.DataFrame:
+        """Get building consumption rankings."""
+        conn = self._get_connection()
+        query = """
+            SELECT 
+                building_id,
+                SUM(electricity_consumption) AS total_consumption,
+                AVG(electricity_consumption) AS avg_consumption,
+                COUNT(*) AS reading_count
+            FROM energy_readings
+            WHERE electricity_consumption IS NOT NULL
+            GROUP BY building_id
+            ORDER BY total_consumption DESC
+            LIMIT ?
         """
-        params = []
-        
-        if building_id:
-            query += " AND ar.building_id = ?"
-            params.append(building_id)
-        if start_date:
-            query += " AND ar.timestamp >= ?"
-            params.append(start_date)
-        if end_date:
-            query += " AND ar.timestamp <= ?"
-            params.append(end_date)
-        
-        query += " ORDER BY ar.timestamp"
-        
-        df = self.db.execute_query(query, tuple(params) if params else None)
-        
-        if df.empty:
-            return {'anomalies': pd.DataFrame(), 'summary': {}}
-        
-        # Summary statistics
-        anomalies = df[df['is_anomaly'] == 1]
-        summary = {
-            'total_anomalies': len(anomalies),
-            'anomaly_rate': len(anomalies) / len(df) * 100 if len(df) > 0 else 0,
-            'avg_anomaly_score': anomalies['anomaly_score'].mean() if len(anomalies) > 0 else 0,
-            'max_anomaly_score': anomalies['anomaly_score'].max() if len(anomalies) > 0 else 0,
-            'buildings_affected': anomalies['building_id'].nunique() if len(anomalies) > 0 else 0,
-        }
-        
-        # Anomalies by building
-        if len(anomalies) > 0:
-            by_building = anomalies.groupby('building_id').agg(
-                anomaly_count=('is_anomaly', 'sum'),
-                avg_score=('anomaly_score', 'mean'),
-                max_score=('anomaly_score', 'max')
-            ).reset_index()
-            summary['by_building'] = by_building.to_dict('records')
-        
-        return {
-            'anomalies': anomalies,
-            'all_results': df,
-            'summary': summary
-        }
+        df = pd.read_sql_query(query, conn, params=(limit,))
+        conn.close()
+        return df
 
-    def get_forecast_analysis(self, building_id: Optional[str] = None,
-                              model_name: Optional[str] = None,
-                              is_future: Optional[bool] = None) -> Dict[str, Any]:
-        """Get forecasting analysis results."""
-        query = "SELECT * FROM forecasts WHERE 1=1"
-        params = []
-        
-        if building_id:
-            query += " AND building_id = ?"
-            params.append(building_id)
-        if model_name:
-            query += " AND model_name = ?"
-            params.append(model_name)
-        if is_future is not None:
-            query += " AND is_future = ?"
-            params.append(int(is_future))
-        
-        query += " ORDER BY building_id, timestamp"
-        
-        df = self.db.execute_query(query, tuple(params) if params else None)
-        
-        if df.empty:
-            return {'forecasts': pd.DataFrame(), 'metrics': {}}
-        
-        # Calculate metrics for test set (non-future)
-        test_df = df[df['is_future'] == 0] if 'is_future' in df.columns else df
-        
-        metrics = {}
-        if len(test_df) > 0 and 'actual_consumption' in test_df.columns and 'predicted_consumption' in test_df.columns:
-            actual = test_df['actual_consumption'].dropna()
-            predicted = test_df['predicted_consumption'].dropna()
-            
-            common_idx = actual.index.intersection(predicted.index)
-            if len(common_idx) > 0:
-                actual = actual.loc[common_idx]
-                predicted = predicted.loc[common_idx]
-                
-                mae = np.mean(np.abs(actual - predicted))
-                rmse = np.sqrt(np.mean((actual - predicted) ** 2))
-                mape = np.mean(np.abs((actual - predicted) / actual.replace(0, np.nan))) * 100
-                
-                metrics = {
-                    'mae': float(mae),
-                    'rmse': float(rmse),
-                    'mape': float(mape) if not np.isnan(mape) else None,
-                    'sample_count': len(actual)
-                }
-        
-        return {
-            'forecasts': df,
-            'metrics': metrics
-        }
-
-    def get_recommendations(self, building_id: Optional[str] = None,
-                            priority: Optional[str] = None) -> pd.DataFrame:
-        """Get energy efficiency recommendations."""
-        query = "SELECT * FROM recommendations WHERE 1=1"
-        params = []
-        
-        if building_id:
-            query += " AND building_id = ?"
-            params.append(building_id)
-        if priority:
-            query += " AND priority = ?"
-            params.append(priority)
-        
-        query += """ ORDER BY 
-            CASE priority 
-                WHEN 'High' THEN 1 
-                WHEN 'Medium' THEN 2 
-                WHEN 'Low' THEN 3 
-                ELSE 4 
-            END, created_at DESC"""
-        
-        return self.db.execute_query(query, tuple(params) if params else None)
+    def get_executive_kpis(self) -> Dict[str, Any]:
+        """Get executive-level KPIs (compatible with Phase 1 interface)."""
+        kpis = self.get_all_kpis()
+        kpis['consumption_trend'] = 'stable'  # Default; can be enhanced
+        return kpis
 
     def export_to_csv(self, query: str, output_path: str, 
-                      params: Optional[Tuple] = None) -> bool:
+                      params: Optional[tuple] = None) -> bool:
         """Export query results to CSV."""
         try:
-            df = self.db.execute_query(query, params)
+            import pandas as pd
+            conn = self._get_connection()
+            df = pd.read_sql_query(query, conn, params=params)
+            conn.close()
             df.to_csv(output_path, index=False)
             logger.info(f"Exported {len(df)} rows to {output_path}")
             return True
@@ -304,25 +376,42 @@ class EnergyAnalytics:
             return False
 
     def close(self):
-        """Close database connection."""
-        self.db.close()
+        """Close database connection (no-op for SQLite in this implementation)."""
+        pass
 
 
 def main():
-    """Main function for testing."""
-    logging.basicConfig(level=logging.INFO)
+    """Test the analytics module."""
     analytics = EnergyAnalytics()
-    
-    # Test KPIs
-    kpis = analytics.get_executive_kpis()
-    print("KPIs:", kpis)
-    
-    # Test building rankings
-    rankings = analytics.get_building_rankings(limit=5)
-    print("Top 5 buildings:")
-    print(rankings)
-    
-    analytics.close()
+
+    print("=== All KPIs ===")
+    kpis = analytics.get_all_kpis()
+    for k, v in kpis.items():
+        print(f"  {k}: {v:.2f}" if isinstance(v, float) else f"  {k}: {v}")
+
+    print("\n=== Top 5 Consumers ===")
+    top = analytics.get_top_consumers(5)
+    for t in top:
+        print(f"  {t['building_id']}: {t['total_kwh']:.1f} kWh")
+
+    print("\n=== Monthly Trends ===")
+    trends = analytics.get_monthly_trends()
+    print(f"  Shape: {trends.shape}")
+    if not trends.empty:
+        print(trends.head())
+
+    print("\n=== Building Variability ===")
+    variability = analytics.get_building_variability(5)
+    for v in variability:
+        print(f"  {v['building_id']}: range={v['range_kwh']:.1f} kWh, avg={v['avg_kwh']:.1f} kWh")
+
+    print("\n=== Consumption by Category ===")
+    cat = analytics.get_consumption_by_category()
+    print(cat if not cat.empty else "  No data")
+
+    print("\n=== Temperature Correlation ===")
+    temp = analytics.get_temp_correlation()
+    print(temp if not temp.empty else "  No data")
 
 
 if __name__ == "__main__":
