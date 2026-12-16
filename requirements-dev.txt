@@ -1,0 +1,20 @@
+# EnergySense - Development Dependencies
+# -------------------------------------
+# Run: python -m pip install -r requirements-dev.txt
+# This installs linting, formatting, testing, and type-checking tools.
+
+-r requirements.txt
+
+# Linting and formatting
+ruff>=0.8.0
+
+# Type checking (optional, practical use only)
+mypy>=1.0.0
+
+# Test fixtures and additional testing tools
+pytest>=7.4.0
+pytest-xdist>=3.0.0  # Optional: parallel test execution
+pytest-cov>=6.0.0    # Optional: coverage reporting
+
+# Code quality
+pydantic>=2.0.0  # Optional: for data validation if needed

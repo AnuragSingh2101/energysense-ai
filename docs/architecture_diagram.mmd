@@ -1,0 +1,63 @@
+%% EnergySense AI Architecture Diagram (Mermaid)
+%% ============================================
+
+flowchart TB
+    %% Styles
+    classDef primary fill:#e1f5fe,stroke:#0b5394,stroke-width:2px;
+    classDef secondary fill:#fff3e0,stroke:#ef6c00,stroke-width:2px;
+    classDef data fill:#e8f5e9,:#2e7d32,stroke-width:2px;
+    classDef process fill:#ffeb3c,:#f57f17,stroke-width:2px;
+
+    %% Raw Data Node
+    BDG2[Raw BDG2 Data]\n(https://github.com/buds-lab/building-data-genome-project-2)
+    style BDG2 primary
+
+    %% Scripts Node
+    Scripts[Scripts]
+    Scripts -->|scripts/inspect_data.py\nscripts/prepare_data.py| CSVs
+
+    %% Processed CSVs Node
+    CSVs[Processed CSVs]\n(data/processed/)
+    style CSVs data
+
+    %% Database Node
+    DB[SQLite Database]\n(data/processed/energysense.db)
+    style DB data
+
+    %% Phase 2: EDA
+    Analytics[EDA & SQL Analytics]\n(src/analytics.py)
+    DB --> Analytics
+    Analytics -->|15+ queries| data insights
+
+    %% Phase 3: Anomaly Detection
+    Anomaly[Anomaly Detection]\n(src/anomaly_detection.py)
+    DB --> Anomaly
+    Anomaly -->|Isolation Forest| anomaly_outputs[anomaly_results.parquet\nanomaly_events.parquet]
+
+    %% Phase 4: Forecasting
+    Forecast[Forecasting]\n(src/forecasting.py)
+    DB --> Forecast
+    Forecast -->|ML models + baselines| forecast_outputs[forecasts.parquet\n database forecasts table]
+
+    %% Phase 5: Recommendations
+    Rules[Optimization Rules]\n(src/optimization_rules.py)
+    DB --> Rules
+    Rules -->|7 rule evaluators| deduplicated[deduplicated recommendations]
+    deduplicated --> Scoring[Priority Scoring]\n(src/recommendation_scoring.py)
+    Scoring -->|magnitude+pers+detection+forecast+anomaly+quality| recommendations[13 recommendations]\nCSV + markdown report
+
+    %% Phase 6: Dashboard
+    Dashboard[Streamlit Dashboard]\n(dashboard/app.py)
+    Recommendations --> Dashboard
+    Analytics --> Dashboard
+    Anomaly --> Dashboard
+    Forecast --> Dashboard
+    Dashboard -->|6 pages| User[Facilities Manager / Analyst]
+    Dashboard -->|sidebar filters| DB
+    Dashboard -->|CSV downloads| CSVs
+
+    %% Styling
+    classDef primary fill:#e3f2fd,stroke:#1565c0,stroke-width:2px;
+    classDef secondary fill:#ffeb3c,stroke:#f57f17,stroke-width:2px;
+    classDef data fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px;
+    classDef process fill:#fff59d,stroke:#f57f17,stroke-width:2px;

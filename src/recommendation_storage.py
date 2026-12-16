@@ -132,7 +132,7 @@ class RecommendationDB:
         finally:
             conn.close()
     
-    def _serialize(self, value: Any) -> Optional[str]:
+    def _serialize(self, value: Any) -> str | None:
         """Serialize a value to JSON string for storage."""
         if value is None:
             return None
@@ -143,7 +143,7 @@ class RecommendationDB:
         except Exception:
             return str(value)
     
-    def _deserialize(self, value: Optional[str]) -> Any:
+    def _deserialize(self, value: str | None) -> Any:
         """Deserialize a JSON string from storage."""
         if value is None:
             return None
@@ -159,12 +159,12 @@ class RecommendationDB:
         title: str,
         description: str,
         recommended_action: str,
-        supporting_evidence: Dict[str, any],
-        measured_values: Dict[str, any],
-        baseline_values: Dict[str, any],
+        supporting_evidence: dict[str, any],
+        measured_values: dict[str, any],
+        baseline_values: dict[str, any],
         priority: str,
         confidence: str,
-        related_anomaly_event_ids: List[str] = None,
+        related_anomaly_event_ids: List[str] | None = None,
     ) -> Optional[str]:
         """
         Create a new recommendation in the database.
