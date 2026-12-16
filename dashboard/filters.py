@@ -9,7 +9,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Tuple
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from dashboard.data_loader import (
     load_building_metadata,
@@ -422,3 +422,37 @@ def check_data_availability(
         checks["recommendations"] = RECOMMENDATIONS_PATH.exists()
 
     return checks
+
+
+def fmt_date(value) -> str:
+    """Format a date/timestamp value for display."""
+    if value is None:
+        return "N/A"
+    try:
+        import pandas as pd
+        return pd.to_datetime(value).strftime("%Y-%m-%d")
+    except Exception:
+        return str(value)
+
+
+def fmt_kwh(value) -> str:
+    """Format an energy value in kWh for display."""
+    if value is None:
+        return "N/A"
+    try:
+        v = float(value)
+        if abs(v) >= 1_000_000:
+            return f"{v / 1_000_000:,.2f} MWh"
+        return f"{v:,.1f} kWh"
+    except Exception:
+        return str(value)
+
+
+def fmt_pct(value) -> str:
+    """Format a percentage value for display."""
+    if value is None:
+        return "N/A"
+    try:
+        return f"{float(value):.1f}%"
+    except Exception:
+        return str(value)

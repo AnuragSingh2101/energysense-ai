@@ -12,8 +12,8 @@ import sys
 import logging
 from pathlib import Path
 
-# Add src to path
-sys.path.append(str(Path(__file__).parent.parent / "src"))
+# Add project root to path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.anomaly_detection import run_anomaly_detection
 from src.forecasting import run_forecasting

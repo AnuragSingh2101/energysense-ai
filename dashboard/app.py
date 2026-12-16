@@ -147,7 +147,7 @@ with st.sidebar:
     st.divider()
 
     # Date range filter
-    st.session_state.date_start, st_session.date_end = date_range_filter(
+    st.session_state.date_start, st.session_state.date_end = date_range_filter(
         default_days=30,
         key_suffix="main",
     )

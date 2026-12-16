@@ -120,13 +120,13 @@ def render_line_chart(
             mode="lines+markers" if kwargs.get("markers", True) else "lines",
             name=col if not kwargs.get("simple_name", False) else None,
             line=dict(
-                color=color or px.colors.qualitative.Set1[i % len(px.colors.qualitative)],
+                color=color or px.colors.qualitative.Set1[i % len(px.colors.qualitative.Set1)],
                 width=kwargs.get("line_width", 2),
                 dash=kwargs.get("dash", None),
             ),
             marker=dict(
                 size=kwargs.get("marker_size", 4),
-                color=color or px.colors.qualitative.Set1[i % len(px.colors.qualitative)],
+                color=color or px.colors.qualitative.Set1[i % len(px.colors.qualitative.Set1)],
                 opacity=kwargs.get("marker_opacity", 0.6),
             ),
             hovertemplate=f"{x}: %{{x}}<br>{col}: %{{y:.2f}}<extra></extra>",
