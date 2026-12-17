@@ -1,9 +1,0 @@
-building_id,total_recommendations,critical,high,medium,low,peak_demand,overnight_consumption,energy_intensity,repeated_anomalies,forecasted_increase,consumption_variability
-COCKATOO_OFFICE_ALTON,1,0,1,0,0,0,1,0,0,0,0
-FOX_OFFICE_ROWENA,1,0,1,0,0,0,1,0,0,0,0
-HOG_PARKING_JOAN,3,0,3,0,0,1,1,0,0,0,1
-LAMB_EDUCATION_SALVADOR,2,0,1,1,0,1,0,0,0,0,1
-RAT_EDUCATION_TIM,1,0,1,0,0,0,1,0,0,0,0
-RAT_LODGING_LUCILLE,2,0,2,0,0,0,1,0,0,0,1
-RAT_PUBLIC_ROBERTA,1,0,1,0,0,0,1,0,0,0,0
-WOLF_OFFICE_CARY,2,0,1,0,1,0,1,0,0,0,0

@@ -1,0 +1,269 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap');
+
+/* ------------------------------------------------------------------
+   EnergySense AI theme
+   Idea: switchgear-cabinet greys, ink-teal text, meter-plate KPI cards.
+   Amber is reserved for load/consumption, teal for actions and "good",
+   red for anomalies.
+------------------------------------------------------------------- */
+:root {
+  --es-bg: #ECEFEA;
+  --es-surface: #F8F9F6;
+  --es-side: #DDE2DC;
+  --es-line: #C5CCC4;
+  --es-ink: #12303B;
+  --es-muted: #566A72;
+  --es-amber: #E59500;
+  --es-teal: #0F766E;
+  --es-red: #C8402B;
+  --es-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --es-body: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ---- Base ---- */
+.stApp,
+[data-testid="stAppViewContainer"] {
+  background: var(--es-bg);
+  color: var(--es-ink);
+}
+
+.stApp, .stApp p, .stApp label, .stApp li, .stApp input,
+.stApp textarea, .stApp button, .stApp select,
+[data-testid="stMarkdownContainer"] {
+  font-family: var(--es-body);
+}
+
+.stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+  font-family: var(--es-display);
+  color: var(--es-ink);
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+.stApp h2 { font-size: 1.45rem; }
+.stApp h3 { font-size: 1.15rem; }
+
+.main .block-container,
+[data-testid="stMainBlockContainer"] {
+  padding-top: 1.75rem;
+  padding-bottom: 3rem;
+  max-width: 1400px;
+}
+
+[data-testid="stHeader"] { background: transparent; }
+footer, .stDeployButton { visibility: hidden; }
+
+:focus-visible {
+  outline: 2px solid var(--es-ink);
+  outline-offset: 2px;
+}
+
+/* ---- Sidebar ---- */
+[data-testid="stSidebar"] {
+  background: var(--es-side);
+  border-right: 1px solid var(--es-line);
+}
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 { font-size: 1rem; }
+
+[data-testid="stSidebar"] [role="radiogroup"] { gap: 0.15rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  padding: 0.45rem 0.65rem;
+  border-radius: 4px;
+  border-left: 3px solid transparent;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+  background: rgba(18, 48, 59, 0.07);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+  background: var(--es-surface);
+  border-left-color: var(--es-amber);
+  font-weight: 600;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none; }
+
+.es-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.25rem 0 1.25rem 0;
+  font-family: var(--es-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  color: var(--es-ink);
+}
+.es-brand__lamp {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--es-amber);
+  box-shadow: 0 0 0 3px rgba(229, 149, 0, 0.25);
+}
+
+/* ---- Page header ---- */
+.stApp .es-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  background: var(--es-ink);
+  color: #F2F5F1;
+  padding: 1.4rem 1.75rem;
+  border-radius: 6px;
+  border-top: 4px solid var(--es-amber);
+  margin-bottom: 1.5rem;
+}
+.stApp .es-header h1 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.9rem;
+  line-height: 1.15;
+  color: #FFFFFF;
+}
+.es-header p {
+  margin: 0.4rem 0 0 0;
+  color: #B9C9CC;
+  font-size: 0.95rem;
+  max-width: 62ch;
+}
+.es-header__meta {
+  font-size: 0.85rem;
+  color: #B9C9CC;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- KPI meter plates ---- */
+[data-testid="stMetric"] {
+  position: relative;
+  overflow: hidden;
+  background: var(--es-surface);
+  border: 1px solid var(--es-line);
+  border-left: 5px solid var(--es-amber);
+  border-radius: 4px;
+  padding: 0.9rem 1.1rem 2rem 1.1rem;
+}
+[data-testid="stMetric"]::after {
+  content: "";
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 0.6rem;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--es-ink) 0 1px, transparent 1px 40px) bottom / 100% 10px no-repeat,
+    repeating-linear-gradient(90deg, rgba(18, 48, 59, 0.45) 0 1px, transparent 1px 8px) bottom / 100% 5px no-repeat;
+  opacity: 0.55;
+}
+[data-testid="stMetricLabel"] p {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--es-muted);
+}
+[data-testid="stMetricValue"] {
+  font-family: var(--es-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--es-ink);
+}
+[data-testid="stMetricDelta"] { font-variant-numeric: tabular-nums; }
+
+/* ---- Section titles and notes ---- */
+.es-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 2rem 0 0.75rem 0;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--es-line);
+}
+.stApp .es-section h3 { margin: 0; padding: 0; }
+.es-section span { color: var(--es-muted); font-size: 0.85rem; }
+
+.es-note {
+  padding: 0.8rem 1rem;
+  border: 1px solid #E3D6A8;
+  background: #F6EFD6;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+.es-note--warn { border-color: #E6B8AE; background: #F8E6E1; }
+.es-note--ok   { border-color: #A9D0CB; background: #E1F0EE; }
+
+/* ---- Tabs ---- */
+.stTabs [data-baseweb="tab-list"] { gap: 1.5rem; border-bottom: 1px solid var(--es-line); }
+.stTabs [data-baseweb="tab"] {
+  height: 2.6rem;
+  padding: 0;
+  color: var(--es-muted);
+  font-weight: 500;
+}
+.stTabs [aria-selected="true"] { color: var(--es-ink); font-weight: 600; }
+.stTabs [data-baseweb="tab-highlight"] { background: var(--es-amber); height: 3px; }
+.stTabs [data-baseweb="tab-border"] { display: none; }
+
+/* ---- Buttons ---- */
+.stButton > button,
+.stDownloadButton > button {
+  border-radius: 4px;
+  border: 1px solid var(--es-ink);
+  background: var(--es-surface);
+  color: var(--es-ink);
+  font-weight: 600;
+  padding: 0.45rem 1.1rem;
+}
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+  background: var(--es-ink);
+  color: #FFFFFF;
+  border-color: var(--es-ink);
+}
+.stButton > button[kind="primary"] {
+  background: var(--es-teal);
+  border-color: var(--es-teal);
+  color: #FFFFFF;
+}
+.stButton > button[kind="primary"]:hover { background: #0B5C56; border-color: #0B5C56; }
+
+/* ---- Inputs ---- */
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div,
+[data-baseweb="base-input"] {
+  border-radius: 4px;
+  border-color: var(--es-line);
+}
+[data-baseweb="tag"] { background: var(--es-ink); color: #FFFFFF; border-radius: 3px; }
+
+/* ---- Tables, charts, expanders, alerts ---- */
+[data-testid="stDataFrame"] {
+  border: 1px solid var(--es-line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+[data-testid="stPlotlyChart"] {
+  background: var(--es-surface);
+  border: 1px solid var(--es-line);
+  border-radius: 4px;
+  padding: 0.35rem;
+}
+[data-testid="stExpander"] {
+  border: 1px solid var(--es-line);
+  border-radius: 4px;
+  background: var(--es-surface);
+}
+[data-testid="stAlert"] { border-radius: 4px; }
+
+/* ---- Small screens ---- */
+@media (max-width: 720px) {
+  .stApp .es-header { padding: 1.1rem 1.1rem; }
+  .stApp .es-header h1 { font-size: 1.5rem; }
+  [data-testid="stMetricValue"] { font-size: 1.7rem; }
+  .es-header__meta { text-align: left; }
+}

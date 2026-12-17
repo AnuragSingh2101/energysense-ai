@@ -10,11 +10,25 @@ from pathlib import Path
 # Ensure the project root is in the path so `dashboard` package is findable
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from datetime import datetime
+import logging
+import sqlite3
+
+logger = logging.getLogger(__name__)
 import streamlit as st
 import pandas as pd
 import numpy as np
 from pathlib import Path
 from typing import Dict, List, Optional, Any
+
+
+def apply_date_filter(df: pd.DataFrame, start_date, end_date) -> pd.DataFrame:
+    """Filter a DataFrame by timestamp between start_date and end_date."""
+    if df is None or df.empty or "timestamp" not in df.columns:
+        return df
+    ts = pd.to_datetime(df["timestamp"], errors="coerce")
+    mask = (ts >= pd.to_datetime(start_date)) & (ts <= pd.to_datetime(end_date) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1))
+    return df.loc[mask].copy()
 
 # ──────────────────────────────────────────────────────────────────
 # Page Configuration
@@ -79,6 +93,9 @@ from dashboard.utils import (
     PRIORITY_COLORS,
     CATEGORY_COLORS,
 )
+from dashboard.theme import apply_theme, sidebar_brand, page_header
+
+apply_theme()
 
 # ──────────────────────────────────────────────────────────────────
 # Initialize session state
@@ -327,8 +344,8 @@ if page == "📊 Executive Overview":
                           (AVG(electricity_consumption * temperature) -
                            AVG(electricity_consumption) * AVG(temperature)) /
                           (SQRT(AVG(electricity_consumption * electricity_consumption) -
-                           AVG(electricity_consumption) ** 2) *
-                           SQRT(AVG(temperature * temperature) - AVG(temperature) ** 2))
+                           AVG(electricity_consumption) * AVG(electricity_consumption)) *
+                           SQRT(AVG(temperature * temperature) - AVG(temperature) * AVG(temperature)))
                       , 3) as correlation
                FROM energy_readings e
                JOIN weather_readings w ON e.timestamp = w.timestamp
@@ -373,7 +390,7 @@ if page == "📊 Executive Overview":
                     "Category": row.get("primaryspaceusage", "N/A") or "N/A",
                 })
             else:
-                building_summary_data({
+                building_summary_data.append({
                     "Building": bid,
                     "Type": "N/A",
                     "Total (kWh)": "N/A",
@@ -790,16 +807,25 @@ elif page == "🔮 Energy Forecasting":
         )
 
         # Check if we have data from the database recommendations table instead
-        conn = sqlite3.connect("data/processed/energysense.db")
-        recs_df = pd.read_sql_query(
-            "SELECT building_id, opportunity_type, title, description, recommended_action, "
-            "supporting_evidence, measured_values, baseline_values, priority, confidence, "
-            "generated_at, related_anomaly_event_ids, status FROM recommendations "
-            "WHERE building_id = ?",
-            conn,
-            params=(forecast_building,),
-        )
-        conn.close()
+        try:
+            conn = sqlite3.connect("data/processed/energysense.db")
+            recs_df = pd.read_sql_query(
+                "SELECT building_id, opportunity_type, title, description, recommended_action, "
+                "supporting_evidence, measured_values, baseline_values, priority, confidence, "
+                "generated_at, related_anomaly_event_ids, status FROM recommendations "
+                "WHERE building_id = ?",
+                conn,
+                params=(forecast_building,),
+            )
+            conn.close()
+        except Exception:
+            rec_csv = Path("data/processed/energy_recommendations.csv")
+            if rec_csv.exists():
+                recs_df = pd.read_csv(rec_csv)
+                if forecast_building and "building_id" in recs_df.columns:
+                    recs_df = recs_df[recs_df["building_id"] == forecast_building]
+            else:
+                recs_df = pd.DataFrame()
 
         # Try to load from forecasts parquet first
         if forecast_df.empty:
@@ -1252,7 +1278,12 @@ elif page == "📋 Data Quality & Reports":
 
     # Date range
     date_range = quality_stats.get('date_range', {})
-    st.markdown(f"**Data Period:** {date_range.get('start', 'N/A')} to {date_range.get('end', 'N/A')}")
+    if isinstance(date_range, dict):
+        st.markdown(f"**Data Period:** {date_range.get('start', 'N/A')} to {date_range.get('end', 'N/A')}")
+    elif isinstance(date_range, (tuple, list)) and len(date_range) >= 2:
+        st.markdown(f"**Data Period:** {date_range[0]} to {date_range[1]}")
+    else:
+        st.markdown(f"**Data Period:** {date_range}")
 
     # Readings per building
     st.markdown("#### 📊 Readings per Building")
@@ -1368,26 +1399,5 @@ elif page == "📋 Data Quality & Reports":
             else:
                 st.info("No recommendations available")
 
-    # Footer
-    st.divider()
-    st.caption("""
-    EnergySense AI – Smart Building Energy Intelligence Platform | 
-    Data Source: Building Data Genome Project 2 (BDG2) | 
-    Built with Streamlit, Plotly, Scikit-learn, SQLite
-    """)
 
-# ──────────────────────────────────────────────────────────────────
-# Footer
-# ──────────────────────────────────────────────────────────────────
-st.sidebar.divider()
-st.sidebar.caption("""
-EnergySense AI – Phase 6 Dashboard
-Use the sidebar filters to explore building energy data.
-For full pipeline execution, run:
-`python scripts/prepare_data.py && python scripts/train_models.py`
-""")
 
-st.sidebar.divider()
-st.sidebar.caption(
-    f"Version: 6.0 | Data: {fmt_date(st.session_state.date_start)} to {fmt_date(st.session_state.date_end)}"
-)

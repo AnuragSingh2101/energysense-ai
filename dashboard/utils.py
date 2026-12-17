@@ -307,13 +307,20 @@ def render_hourly_profile(
         return fig
 
     # Average by hour
-    if "hour" in df.columns and "consumption" in df.columns:
-        hourly = df.groupby("hour")["consumption"].mean().reset_index()
-    elif "hour" in df.columns and "avg_consumption" in df.columns:
-        hourly = df.groupby("hour")["avg_consumption"].mean().reset_index()
-    else:
-        hourly = df.groupby(df.index.hour if hasattr(df.index, "hour") else range(24)).mean().reset_index()
+    val_col = next((c for c in ["consumption", "avg_consumption", "electricity_consumption"] if c in df.columns), None)
+    if "hour" in df.columns and val_col:
+        hourly = df.groupby("hour")[val_col].mean().reset_index()
         hourly.columns = ["hour", "avg_consumption"]
+    elif "timestamp" in df.columns and val_col:
+        tmp = df.copy()
+        tmp["hour"] = pd.to_datetime(tmp["timestamp"]).dt.hour
+        hourly = tmp.groupby("hour")[val_col].mean().reset_index()
+        hourly.columns = ["hour", "avg_consumption"]
+    elif hasattr(df.index, "hour") and val_col:
+        hourly = df.groupby(df.index.hour)[val_col].mean().reset_index()
+        hourly.columns = ["hour", "avg_consumption"]
+    else:
+        hourly = pd.DataFrame({"hour": list(range(24)), "avg_consumption": [0.0] * 24})
 
     # Ensure hour is 0-23
     if "hour" in hourly.columns:
@@ -508,35 +515,39 @@ def render_anomaly_time_series(
     fig = go.Figure()
 
     if not all_df.empty:
-        normal = all_df.copy()
-        # Sample for performance if too many points
-        if len(normal) > 5000:
-            normal = normal.sample(5000, random_state=42)
+        val_col = next((c for c in ["electricity_consumption", "consumption", "avg_consumption"] if c in all_df.columns), None)
+        if val_col:
+            normal = all_df.copy()
+            # Sample for performance if too many points
+            if len(normal) > 5000:
+                normal = normal.sample(5000, random_state=42)
 
-        fig.add_trace(go.Scattergl(
-            x=normal["timestamp"],
-            y=normal["electricity_consumption"],
-            mode="markers",
-            name="Normal",
-            marker=dict(
-                color="#3b82f6",
-                size=3,
-                opacity=0.3,
-            ),
-        ))
+            fig.add_trace(go.Scattergl(
+                x=normal["timestamp"],
+                y=normal[val_col],
+                mode="markers",
+                name="Normal",
+                marker=dict(
+                    color="#3b82f6",
+                    size=3,
+                    opacity=0.3,
+                ),
+            ))
 
     if not anomaly_df.empty:
-        fig.add_trace(go.Scattergl(
-            x=anomaly_df["timestamp"],
-            y=anomaly_df["electricity_consumption"],
-            mode="markers",
-            name="Anomaly",
-            marker=dict(
-                color="#ef4444",
-                size=6,
-                symbol="x",
-            ),
-        ))
+        anom_col = next((c for c in ["electricity_consumption", "consumption", "avg_consumption"] if c in anomaly_df.columns), None)
+        if anom_col:
+            fig.add_trace(go.Scattergl(
+                x=anomaly_df["timestamp"],
+                y=anomaly_df[anom_col],
+                mode="markers",
+                name="Anomaly",
+                marker=dict(
+                    color="#ef4444",
+                    size=6,
+                    symbol="x",
+                ),
+            ))
 
     fig.update_layout(
         title=dict(text=title, x=0.5, xanchor="center"),
@@ -684,6 +695,7 @@ def render_recommendation_table(
     recs: pd.DataFrame,
     max_rows: int = 15,
     key_suffix: str = "",
+    key: Optional[str] = None,
 ) -> None:
     """
     Render a recommendation table with priority highlighting.
@@ -698,7 +710,7 @@ def render_recommendation_table(
         Streamlit widget key suffix.
     """
     if recs.empty:
-        empty_state("No recommendations available")
+        st.info("No recommendations available")
         return
 
     # Select display columns
@@ -722,13 +734,20 @@ def render_recommendation_table(
 
     # Format confidence
     if "confidence" in display_df.columns:
-        display_df["confidence_pct"] = display_df["confidence"].apply(
-            lambda x: f"{x:.0%}" if x is not None else "N/A"
-        )
+        def _fmt_conf(x):
+            if x is None or (isinstance(x, float) and pd.isna(x)):
+                return "N/A"
+            try:
+                return f"{float(x):.0%}"
+            except (ValueError, TypeError):
+                return str(x)
+        display_df["confidence_pct"] = display_df["confidence"].apply(_fmt_conf)
 
     # Format date
     if "generated_at" in display_df.columns:
-        display_df["generated_at"] = display_df["generated_at"].apply(fmt_date)
+        display_df["generated_at"] = pd.to_datetime(
+            display_df["generated_at"], errors="coerce"
+        ).dt.strftime("%Y-%m-%d").fillna("N/A")
 
     # Rename columns for display
     rename_map = {
@@ -760,8 +779,7 @@ def render_recommendation_table(
     }
 
     st.dataframe(
-        display_df,
-        max_rows=max_rows,
+        display_df.head(max_rows),
         hide_index=True,
         use_container_width=True,
     )

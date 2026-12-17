@@ -174,9 +174,19 @@ def load_recommendations(building_ids: Optional[List[str]] = None) -> pd.DataFra
         query += f" WHERE building_id IN ({placeholders})"
         params.extend(building_ids)
 
-    recs = pd.read_sql_query(query, conn, params=params)
-    conn.close()
-    return recs
+    try:
+        recs = pd.read_sql_query(query, conn, params=params)
+        conn.close()
+        return recs
+    except Exception:
+        conn.close()
+        rec_csv = Path("data/processed/energy_recommendations.csv")
+        if rec_csv.exists():
+            recs = pd.read_csv(rec_csv)
+            if building_ids and len(building_ids) > 0 and "building_id" in recs.columns:
+                recs = recs[recs["building_id"].isin(building_ids)]
+            return recs
+        return pd.DataFrame()
 
 
 @st.cache_data(ttl=300, show_spinner=False)
