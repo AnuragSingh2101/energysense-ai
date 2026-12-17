@@ -59,18 +59,17 @@ The platform is designed to be immediately useful for facilities managers, energ
 
 ```mermaid
 graph TD
-    %% Nodes
-    BDG2[Raw BDG2 Data]\n(https://github.com/buds-lab/building-data-genome-project-2)
-    Scripts[Scripts/\nscripts/inspect_data.py\nscripts/prepare_data.py]
-    CSVs[Processed CSVs]\n(data/processed/)
-    DB[SQLite Database]\n(data/processed/energysense.db)
-    Analytics[Analytics Module]\n(src/analytics.py)
-    Anomaly[Anomaly Detection]\n(src/anomaly_detection.py)
-    Forecast[Forecasting]\n(src/forecasting.py)
-    Rules[Optimization Rules]\n(src/optimization_rules.py)
-    Scoring[Priority Scoring]\n(src/recommendation_scoring.py)
-    Recommendations[Recommendations]\n(src/recommendations.py)
-    Dashboard[Streamlit Dashboard]\n(dashboard/app.py)
+    BDG2["Raw BDG2 Data"]
+    Scripts["Scripts (inspect_data.py, prepare_data.py)"]
+    CSVs["Processed CSVs (data/processed/)"]
+    DB["SQLite Database (energysense.db)"]
+    Analytics["Analytics (src/analytics.py)"]
+    Anomaly["Anomaly Detection (src/anomaly_features.py)"]
+    Forecast["Forecasting (src/forecasting.py)"]
+    Rules["Optimization Rules (src/optimization_rules.py)"]
+    Scoring["Priority Scoring (src/recommendation_scoring.py)"]
+    Recommendations["Recommendations (src/recommendations.py)"]
+    Dashboard["Streamlit Dashboard (dashboard/app.py)"]
     
     %% Edges
     BDG2 --> Scripts
@@ -360,30 +359,6 @@ The preprocessing pipeline (`scripts/prepare_data.py`) performs the following st
 | **Energy Forecasting** | Actual vs predicted (test set), 24-hour future forecast, model comparison chart, residual analysis |
 | **Optimization Recommendations** | Priority breakdown, recommendation cards with supporting metrics, status filter (New/In Progress/Resolved/Dismissed), CSV download |
 | **Data Quality & Reports** | Coverage metrics, readings per building bar chart, dataset availability checks (✅/❌ icons), CSV/HTML export buttons |
-
-### How to Capture Screenshots
-
-```powershell
-# 1. Activate virtual environment
-.venv\Scripts\Activate.ps1
-
-# 2. Launch dashboard
-streamlit run dashboard\app.py
-
-# 3. Open browser at http://localhost:8502 or http://localhost:8503
-
-# 4. Navigate through all 6 pages
-
-# 5. Capture screenshots (PNG format):
-#    - reports/screenshots/01_executive_overview.png
-#    - reports/screenshots/02_building_analytics.png
-#    - reports/screenshots/03_anomaly_monitoring.png
-#    - reports/screenshots/04_energy_forecasting.png
-#    - reports/screenshots/05_optimization_recommendations.png
-#    - reports/screenshots/06_data_quality_reports.png
-```
-
-**Do not fabricate or generate fake dashboard screenshots.** Only use screenshots captured from the real running application.
 
 ---
 
